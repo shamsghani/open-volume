@@ -26,7 +26,7 @@ pub fn log_event(msg: &str) {
 }
 
 use audio::AudioMixer;
-use config::{list_themes, Config};
+use config::Config;
 use hook::{decode_action, AppAction, KeyboardHook, WM_APP_ACTION};
 use overlay::OverlayWindow;
 use settings::SettingsWindow;
@@ -388,12 +388,13 @@ fn handle_tray_command(cmd_id: u32) {
             ID_TRAY_EXIT => {
                 PostQuitMessage(0);
             }
-            ID_TRAY_THEME_BASE..=2015 => {
+            ID_TRAY_THEME_BASE..=2050 => {
                 let idx = (cmd_id - ID_TRAY_THEME_BASE) as usize;
-                let themes = list_themes();
+                let mut cfg = state.config.lock().unwrap();
+                let themes = cfg.all_themes();
                 if let Some(t) = themes.get(idx) {
-                    let mut cfg = state.config.lock().unwrap();
-                    cfg.apply_theme(&t.id);
+                    let tid = t.id.clone();
+                    cfg.apply_theme(&tid);
                     cfg.save();
                     state.overlay.update_display();
                 }

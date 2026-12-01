@@ -20,7 +20,7 @@ def publish_release():
     token = get_token()
     owner = "shamsghani"
     repo = "open-volume"
-    tag = "v2.1.3"
+    tag = "v2.2.0"
 
     headers = {
         "Authorization": f"Bearer {token}",
@@ -29,32 +29,32 @@ def publish_release():
     }
 
     # Release body notes
-    body_md = """# ⚡ Open-Volume 2.1.3 (Windows vs dB Volume Readout Toggle)
+    body_md = """# ⚡ Open-Volume 2.2.0 (Custom Theme Studio & HSV Color Wheel)
 
-Added a live toggle in Settings to switch the HUD volume readout between the Windows linear percentage and the dB-adjusted perceptual percentage.
+Added a built-in **Custom Theme Studio** inside Settings with an interactive HSV color wheel, brightness slider, palette auto-harmonizer, and live HUD preview.
 
 ---
 
-### ✨ What's New in v2.1.3
+### ✨ What's New in v2.2.0
 
-#### 1. 🔊 Match Windows Volume Readout Toggle
-- Added **Match Windows Volume Readout** under **Options & Behavior** in Settings (`volume.windows_volume_readout` in `config.json`).
-- **Unchecked (default)**: Displays the dB-adjusted perceptual percentage (`0–100%` matching human hearing).
-- **Checked**: Displays the exact linear percentage shown by the Windows Volume Mixer while keeping smooth perceptual dB stepping when adjusting volume.
-- Also fixed toggling **Perceptual Logarithmic Volume Curve** in Settings so it updates the active audio mixer and live HUD immediately without requiring a restart.
+#### 1. 🎨 Custom Theme Studio (`Settings -> Theme Studio`)
+- **Interactive HSV Color Wheel & Brightness Slider**: Click and drag anywhere on the wheel to pick hue & saturation, and drag the vertical bar to adjust brightness.
+- **✨ Auto-Harmonize Palette**: Pick a single accent color and generate a cohesive dark UI palette (backgrounds, cards, borders, slider tracks, and contrast-aware badge text) in one click, or fine-tune any of the 10 theme color roles individually.
+- **Live Mini-HUD Preview**: Watch a miniature Open-Volume HUD update in real time as you drag the color wheel.
+- **Save, Edit & Delete Custom Themes**: Name your theme, save it to `config.json`, apply it immediately, and access it from both Settings and the System Tray **Themes** menu.
 
 ---
 
 ### 📦 Downloads & Installation
 
-- **`OpenVolume-v2.1.3-windows-x64.zip`**: Complete portable bundle (includes executable and docs).
+- **`OpenVolume-v2.2.0-windows-x64.zip`**: Complete portable bundle (includes executable and docs).
 - **`open-volume.exe`**: Standalone portable single-file executable. No installation required!
 """
 
     release_payload = {
         "tag_name": tag,
         "target_commitish": "main",
-        "name": "Open-Volume 2.1.3 (Windows vs dB Volume Readout Toggle)",
+        "name": "Open-Volume 2.2.0 (Custom Theme Studio & HSV Color Wheel)",
         "body": body_md,
         "draft": False,
         "prerelease": False
@@ -93,7 +93,7 @@ Added a live toggle in Settings to switch the HUD volume readout between the Win
 
     # Assets to upload
     assets = [
-        ("dist/release/OpenVolume-v2.1.3-windows-x64.zip", "application/zip", "OpenVolume-v2.1.3-windows-x64.zip"),
+        ("dist/release/OpenVolume-v2.2.0-windows-x64.zip", "application/zip", "OpenVolume-v2.2.0-windows-x64.zip"),
         ("dist/release/open-volume.exe", "application/octet-stream", "open-volume.exe"),
         ("dist/release/OpenVolume-windows-x64.zip", "application/zip", "OpenVolume-windows-x64.zip")
     ]

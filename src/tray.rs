@@ -1,4 +1,4 @@
-use crate::config::{list_themes, Config};
+use crate::config::Config;
 use crate::startup::is_startup_enabled;
 use std::sync::{Arc, Mutex};
 use windows::core::*;
@@ -130,8 +130,11 @@ impl TrayIcon {
 
             // 3. Themes Submenu
             if let Ok(theme_menu) = CreatePopupMenu() {
-                let current_theme = self.config.lock().unwrap().appearance.theme.clone();
-                for (i, t) in list_themes().iter().enumerate() {
+                let (current_theme, all_themes) = {
+                    let cfg = self.config.lock().unwrap();
+                    (cfg.appearance.theme.clone(), cfg.all_themes())
+                };
+                for (i, t) in all_themes.iter().enumerate() {
                     let mut flags = MF_STRING;
                     if t.id.eq_ignore_ascii_case(&current_theme) {
                         flags |= MF_CHECKED;

@@ -189,6 +189,8 @@ pub struct Config {
     pub profiles: HashMap<String, ProfileConfig>,
     #[serde(default)]
     pub appearance: AppearanceConfig,
+    #[serde(default)]
+    pub custom_themes: Vec<Theme>,
 }
 
 impl Default for Config {
@@ -369,6 +371,7 @@ impl Default for Config {
             pinned_apps: default_pinned_apps(),
             profiles,
             appearance: AppearanceConfig::default(),
+            custom_themes: Vec::new(),
         }
     }
 }
@@ -587,8 +590,19 @@ impl Config {
         false
     }
 
+    pub fn all_themes(&self) -> Vec<Theme> {
+        let mut all = list_themes();
+        all.extend(self.custom_themes.iter().cloned());
+        all
+    }
+
     pub fn apply_theme(&mut self, theme_id: &str) {
-        let t = get_theme(theme_id);
+        let t = self
+            .custom_themes
+            .iter()
+            .find(|t| t.id.eq_ignore_ascii_case(theme_id))
+            .cloned()
+            .unwrap_or_else(|| get_theme(theme_id));
         self.appearance.theme = t.id;
         self.appearance.accent_color = t.accent_color;
         self.appearance.bg_color = t.bg_color;
@@ -600,6 +614,27 @@ impl Config {
         self.appearance.track_bg = t.track_bg;
         self.appearance.danger_color = t.danger_color;
         self.appearance.badge_text = t.badge_text;
+    }
+
+    pub fn save_custom_theme(&mut self, theme: Theme) {
+        if let Some(existing) = self
+            .custom_themes
+            .iter_mut()
+            .find(|t| t.id.eq_ignore_ascii_case(&theme.id))
+        {
+            *existing = theme.clone();
+        } else {
+            self.custom_themes.push(theme.clone());
+        }
+        self.apply_theme(&theme.id);
+    }
+
+    pub fn delete_custom_theme(&mut self, theme_id: &str) {
+        self.custom_themes
+            .retain(|t| !t.id.eq_ignore_ascii_case(theme_id));
+        if self.appearance.theme.eq_ignore_ascii_case(theme_id) {
+            self.apply_theme("cyberpunk");
+        }
     }
 }
 

@@ -20,7 +20,7 @@ def publish_release():
     token = get_token()
     owner = "shamsghani"
     repo = "open-volume"
-    tag = "v2.1.1"
+    tag = "v2.1.2"
 
     headers = {
         "Authorization": f"Bearer {token}",
@@ -29,37 +29,31 @@ def publish_release():
     }
 
     # Release body notes
-    body_md = """# ⚡ Open-Volume 2.1.1 (Exclusion of AudioSrv & Self-Process)
+    body_md = """# ⚡ Open-Volume 2.1.2 (Tray Left-Click Fix)
 
-A bugfix release resolving internal Windows audio service sessions and self-process clutter from the mixer list.
+A bugfix release resolving immediate overlay dismissal when left-clicking the system tray icon.
 
 ---
 
-### 🛠️ What's Fixed in v2.1.1
+### 🛠️ What's Fixed in v2.1.2
 
-#### 1. 🚫 Excluded Windows Audio Service (`@%SystemRoot%\\System32\\AudioSrv.Dll`)
-- Windows Core Audio internally generates an unexpanded resource session string (`@%SystemRoot%\\System32\\AudioSrv.Dll,-202`) for system alert and notification sounds.
-- Open-Volume now automatically identifies and excludes these internal Windows service sessions so only actual user applications are listed in the mixer.
-
-#### 2. 🚫 Excluded Open-Volume Self-Process
-- When Open-Volume plays audio feedback ("womp" enter, exit, volume steps), Windows creates an audio session for `open-volume.exe`.
-- The mixer now automatically detects its own process ID (`std::process::id()`) and process name, preventing Open-Volume from appearing in its own audio list.
-
-#### 3. ⚙️ User-Configurable Exclusion List
-- Added `behavior.excluded_apps` to `config.json` (defaults: `["open-volume", "audiosrv"]`), allowing users to easily exclude any background processes or services from the HUD overlay.
+#### 1. 🖱️ Fixed Tray Icon Left-Click Double-Trigger
+- Under `NOTIFYICON_VERSION_4`, Windows sends both `WM_LBUTTONUP` and `NIN_SELECT` on a single left-click of the tray icon.
+- Previously, the first event opened the HUD overlay and the second event immediately dismissed it milliseconds later.
+- Added a 350ms debounce to tray left-click/select handling so a single click cleanly toggles the overlay open or closed.
 
 ---
 
 ### 📦 Downloads & Installation
 
-- **`OpenVolume-v2.1.1-windows-x64.zip`**: Complete portable bundle (includes executable and docs).
-- **`open-volume.exe`**: Standalone portable single-file executable (537 KB). No installation required!
+- **`OpenVolume-v2.1.2-windows-x64.zip`**: Complete portable bundle (includes executable and docs).
+- **`open-volume.exe`**: Standalone portable single-file executable. No installation required!
 """
 
     release_payload = {
         "tag_name": tag,
         "target_commitish": "main",
-        "name": "Open-Volume 2.1.1 (Exclusion of AudioSrv & Self-Process)",
+        "name": "Open-Volume 2.1.2 (Tray Left-Click Fix)",
         "body": body_md,
         "draft": False,
         "prerelease": False
@@ -98,7 +92,7 @@ A bugfix release resolving internal Windows audio service sessions and self-proc
 
     # Assets to upload
     assets = [
-        ("dist/release/OpenVolume-v2.1.1-windows-x64.zip", "application/zip", "OpenVolume-v2.1.1-windows-x64.zip"),
+        ("dist/release/OpenVolume-v2.1.2-windows-x64.zip", "application/zip", "OpenVolume-v2.1.2-windows-x64.zip"),
         ("dist/release/open-volume.exe", "application/octet-stream", "open-volume.exe"),
         ("dist/release/OpenVolume-windows-x64.zip", "application/zip", "OpenVolume-windows-x64.zip")
     ]

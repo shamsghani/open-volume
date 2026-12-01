@@ -223,9 +223,25 @@ unsafe extern "system" fn main_wnd_proc(
                 || event == 0x0400 /* NIN_SELECT */
                 || event == 0x0401 /* NIN_KEYSELECT */
             {
-                let cur = KeyboardHook::is_layer_active();
-                KeyboardHook::set_layer_active(!cur);
-                handle_app_action(if !cur { AppAction::LayerEnter } else { AppAction::LayerExit });
+                // NOTIFYICON_VERSION_4 emits both WM_LBUTTONUP and NIN_SELECT on a single left-click;
+                // debounce so a single click doesn't immediately enter and exit the layer.
+                static LAST_TRAY_TOGGLE: std::sync::atomic::AtomicU64 =
+                    std::sync::atomic::AtomicU64::new(0);
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_millis() as u64;
+                let prev = LAST_TRAY_TOGGLE.load(std::sync::atomic::Ordering::Relaxed);
+                if now.saturating_sub(prev) >= 350 {
+                    LAST_TRAY_TOGGLE.store(now, std::sync::atomic::Ordering::Relaxed);
+                    let cur = KeyboardHook::is_layer_active();
+                    KeyboardHook::set_layer_active(!cur);
+                    handle_app_action(if !cur {
+                        AppAction::LayerEnter
+                    } else {
+                        AppAction::LayerExit
+                    });
+                }
             }
             LRESULT(0)
         }

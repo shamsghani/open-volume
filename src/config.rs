@@ -48,6 +48,8 @@ pub struct VolumeConfig {
     pub sound_feedback: bool,
     #[serde(default = "default_true")]
     pub perceptual_curve: bool,
+    #[serde(default)]
+    pub windows_volume_readout: bool,
 }
 
 impl Default for VolumeConfig {
@@ -57,6 +59,7 @@ impl Default for VolumeConfig {
             fine_step_percent: 2,
             sound_feedback: true,
             perceptual_curve: true,
+            windows_volume_readout: false,
         }
     }
 }

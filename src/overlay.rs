@@ -606,13 +606,18 @@ impl OverlayWindow {
                 draw_text(mem_dc, &app.name, 26, y + 10, width - 120, 24);
 
                 // Volume % / Muted
+                let display_vol = if cfg.volume.windows_volume_readout {
+                    app.windows_volume
+                } else {
+                    app.volume
+                };
                 SelectObject(mem_dc, font_bold);
                 if app.muted {
                     SetTextColor(mem_dc, COLORREF(danger_col));
                     draw_text(mem_dc, "MUTED", width - 85, y + 14, 60, 20);
                 } else {
                     SetTextColor(mem_dc, COLORREF(accent_col));
-                    let pct_str = format!("{}%", app.volume);
+                    let pct_str = format!("{}%", display_vol);
                     draw_text(mem_dc, &pct_str, width - 75, y + 14, 50, 20);
                 }
 
@@ -630,8 +635,8 @@ impl OverlayWindow {
                 RoundRect(mem_dc, bar_x1, bar_y1, bar_x2, bar_y2, 6, 6);
 
                 // Progress Fill
-                if app.volume > 0 && !app.muted {
-                    let fill_w = ((bar_w as f32) * (app.volume as f32 / 100.0)).round() as i32;
+                if display_vol > 0 && !app.muted {
+                    let fill_w = ((bar_w as f32) * (display_vol as f32 / 100.0)).round() as i32;
                     let fill_brush = CreateSolidBrush(COLORREF(accent_col));
                     SelectObject(mem_dc, fill_brush);
                     RoundRect(mem_dc, bar_x1, bar_y1, bar_x1 + fill_w, bar_y2, 6, 6);
@@ -704,12 +709,17 @@ impl OverlayWindow {
                 }
 
                 // Volume %
+                let row_vol = if cfg.volume.windows_volume_readout {
+                    a.windows_volume
+                } else {
+                    a.volume
+                };
                 if a.muted {
                     SetTextColor(mem_dc, COLORREF(danger_col));
                     draw_text(mem_dc, "MUTED", width - 68, row_y + 4, 50, 20);
                 } else {
                     SetTextColor(mem_dc, if is_selected { COLORREF(accent_col) } else { COLORREF(text_sec) });
-                    let vol_txt = format!("{}%", a.volume);
+                    let vol_txt = format!("{}%", row_vol);
                     draw_text(mem_dc, &vol_txt, width - 60, row_y + 4, 45, 20);
                 }
 
@@ -804,6 +814,17 @@ pub fn refresh_overlay_position() {
             let inst = &mut *inst_ptr;
             if inst.visible {
                 inst.recalc_height_and_reposition();
+                let _ = InvalidateRect(inst.hwnd, None, false);
+            }
+        }
+    }
+}
+
+pub fn refresh_overlay_display() {
+    unsafe {
+        if let Some(inst_ptr) = OVERLAY_INSTANCE {
+            let inst = &mut *inst_ptr;
+            if inst.visible {
                 let _ = InvalidateRect(inst.hwnd, None, false);
             }
         }

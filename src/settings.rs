@@ -1,3 +1,4 @@
+use crate::audio::AudioMixer;
 use crate::config::{hex_to_colorref, list_themes, BindingConfig, Config};
 use crate::startup::{is_startup_enabled, set_startup_enabled};
 use std::sync::{Arc, Mutex};
@@ -34,16 +35,18 @@ const POSITIONS: &[(&str, &str, &str)] = &[
 pub struct SettingsWindow {
     hwnd: HWND,
     config: Arc<Mutex<Config>>,
+    mixer: Arc<Mutex<AudioMixer>>,
     recording_action: Option<String>,
 }
 
 static mut SETTINGS_INSTANCE: Option<*mut SettingsWindow> = None;
 
 impl SettingsWindow {
-    pub fn new(config: Arc<Mutex<Config>>) -> Box<Self> {
+    pub fn new(config: Arc<Mutex<Config>>, mixer: Arc<Mutex<AudioMixer>>) -> Box<Self> {
         let mut settings = Box::new(Self {
             hwnd: HWND(std::ptr::null_mut()),
             config,
+            mixer,
             recording_action: None,
         });
 
@@ -74,7 +77,7 @@ impl SettingsWindow {
             let screen_w = GetSystemMetrics(SM_CXSCREEN);
             let screen_h = GetSystemMetrics(SM_CYSCREEN);
             let win_w = 640;
-            let win_h = 760;
+            let win_h = 785;
             let x = (screen_w - win_w) / 2;
             let y = (screen_h - win_h) / 2;
 
@@ -284,15 +287,22 @@ impl SettingsWindow {
             }
         }
 
-        // 6. Option checkboxes (y: 554..660)
-        if (554..=660).contains(&y) {
+        // 6. Option checkboxes (y: 554..684)
+        if (554..=684).contains(&y) {
             if (554..=576).contains(&y) {
                 cfg.behavior.follow_focus = !cfg.behavior.follow_focus;
             } else if (580..=602).contains(&y) {
                 cfg.volume.perceptual_curve = !cfg.volume.perceptual_curve;
+                let mut mixer = self.mixer.lock().unwrap();
+                mixer.set_perceptual_curve(cfg.volume.perceptual_curve);
+                mixer.refresh();
+                crate::overlay::refresh_overlay_display();
             } else if (606..=628).contains(&y) {
+                cfg.volume.windows_volume_readout = !cfg.volume.windows_volume_readout;
+                crate::overlay::refresh_overlay_display();
+            } else if (632..=654).contains(&y) {
                 cfg.behavior.numpad_media_keys = !cfg.behavior.numpad_media_keys;
-            } else if (632..=656).contains(&y) {
+            } else if (658..=682).contains(&y) {
                 let cur = is_startup_enabled();
                 let _ = set_startup_enabled(!cur);
                 cfg.behavior.start_on_boot = !cur;
@@ -557,6 +567,7 @@ impl SettingsWindow {
             let options = [
                 (cfg.behavior.follow_focus, "Follow Focus (Auto-select active foreground window on layer activation)"),
                 (cfg.volume.perceptual_curve, "Perceptual Logarithmic Volume Curve (Natural acoustic human hearing response)"),
+                (cfg.volume.windows_volume_readout, "Match Windows Volume Readout (Show Windows linear % instead of dB-adjusted %)"),
                 (cfg.behavior.numpad_media_keys, "Numpad Media Keys (7 = Prev Track, 9 = Next Track, 3 = Play / Pause)"),
                 (is_startup_enabled(), "Start automatically on Windows login (High Integrity / No UAC prompt)"),
             ];

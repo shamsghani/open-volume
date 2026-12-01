@@ -15,6 +15,7 @@ pub struct AppAudioSession {
     pub name: String,
     pub pid: u32,
     pub volume: i32,
+    pub windows_volume: i32,
     pub muted: bool,
     pub is_master: bool,
     pub peak_level: f32,
@@ -125,12 +126,14 @@ impl AudioMixer {
             // 1. Master Device
             if let Ok(device) = enumerator.GetDefaultAudioEndpoint(eRender, eConsole) {
                 let mut master_vol = 100;
+                let mut master_win_vol = 100;
                 let mut master_muted = false;
                 let mut master_peak = 0.0f32;
 
                 if let Ok(vol) = device.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None) {
                     if let Ok(scalar) = vol.GetMasterVolumeLevelScalar() {
                         master_vol = scalar_to_percent(scalar, self.perceptual_curve);
+                        master_win_vol = scalar_to_percent(scalar, false);
                     }
                     if let Ok(m) = vol.GetMute() {
                         master_muted = m.as_bool();
@@ -147,6 +150,7 @@ impl AudioMixer {
                     name: "System (Master Volume)".to_string(),
                     pid: 0,
                     volume: master_vol,
+                    windows_volume: master_win_vol,
                     muted: master_muted,
                     is_master: true,
                     peak_level: master_peak,
@@ -197,10 +201,12 @@ impl AudioMixer {
                                         }
 
                                         let mut vol_pct = 100;
+                                        let mut win_vol_pct = 100;
                                         let mut is_muted = false;
                                         if let Ok(sav) = ctrl.cast::<ISimpleAudioVolume>() {
                                             if let Ok(scalar) = sav.GetMasterVolume() {
                                                 vol_pct = scalar_to_percent(scalar, self.perceptual_curve);
+                                                win_vol_pct = scalar_to_percent(scalar, false);
                                             }
                                             if let Ok(m) = sav.GetMute() {
                                                 is_muted = m.as_bool();
@@ -224,6 +230,7 @@ impl AudioMixer {
                                                 name: app_name,
                                                 pid,
                                                 volume: vol_pct,
+                                                windows_volume: win_vol_pct,
                                                 muted: is_muted,
                                                 is_master: false,
                                                 peak_level: session_pk,
@@ -313,6 +320,7 @@ impl AudioMixer {
         }
 
         self.apps[self.selected_index].volume = target_vol;
+        self.apps[self.selected_index].windows_volume = scalar_to_percent(scalar, false);
         target_vol
     }
 

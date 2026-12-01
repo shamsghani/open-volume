@@ -92,7 +92,7 @@ fn main() {
 
     // 6. Create HUD Overlay & Settings Windows
     let overlay = OverlayWindow::new(main_hwnd, Arc::clone(&config), Arc::clone(&mixer));
-    let settings = SettingsWindow::new(Arc::clone(&config));
+    let settings = SettingsWindow::new(Arc::clone(&config), Arc::clone(&mixer));
 
     // 7. Create System Tray Icon
     let tray = TrayIcon::new(main_hwnd, Arc::clone(&config));

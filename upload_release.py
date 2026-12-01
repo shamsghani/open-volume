@@ -20,7 +20,7 @@ def publish_release():
     token = get_token()
     owner = "shamsghani"
     repo = "open-volume"
-    tag = "v2.1.2"
+    tag = "v2.1.3"
 
     headers = {
         "Authorization": f"Bearer {token}",
@@ -29,31 +29,32 @@ def publish_release():
     }
 
     # Release body notes
-    body_md = """# ⚡ Open-Volume 2.1.2 (Tray Left-Click Fix)
+    body_md = """# ⚡ Open-Volume 2.1.3 (Windows vs dB Volume Readout Toggle)
 
-A bugfix release resolving immediate overlay dismissal when left-clicking the system tray icon.
+Added a live toggle in Settings to switch the HUD volume readout between the Windows linear percentage and the dB-adjusted perceptual percentage.
 
 ---
 
-### 🛠️ What's Fixed in v2.1.2
+### ✨ What's New in v2.1.3
 
-#### 1. 🖱️ Fixed Tray Icon Left-Click Double-Trigger
-- Under `NOTIFYICON_VERSION_4`, Windows sends both `WM_LBUTTONUP` and `NIN_SELECT` on a single left-click of the tray icon.
-- Previously, the first event opened the HUD overlay and the second event immediately dismissed it milliseconds later.
-- Added a 350ms debounce to tray left-click/select handling so a single click cleanly toggles the overlay open or closed.
+#### 1. 🔊 Match Windows Volume Readout Toggle
+- Added **Match Windows Volume Readout** under **Options & Behavior** in Settings (`volume.windows_volume_readout` in `config.json`).
+- **Unchecked (default)**: Displays the dB-adjusted perceptual percentage (`0–100%` matching human hearing).
+- **Checked**: Displays the exact linear percentage shown by the Windows Volume Mixer while keeping smooth perceptual dB stepping when adjusting volume.
+- Also fixed toggling **Perceptual Logarithmic Volume Curve** in Settings so it updates the active audio mixer and live HUD immediately without requiring a restart.
 
 ---
 
 ### 📦 Downloads & Installation
 
-- **`OpenVolume-v2.1.2-windows-x64.zip`**: Complete portable bundle (includes executable and docs).
+- **`OpenVolume-v2.1.3-windows-x64.zip`**: Complete portable bundle (includes executable and docs).
 - **`open-volume.exe`**: Standalone portable single-file executable. No installation required!
 """
 
     release_payload = {
         "tag_name": tag,
         "target_commitish": "main",
-        "name": "Open-Volume 2.1.2 (Tray Left-Click Fix)",
+        "name": "Open-Volume 2.1.3 (Windows vs dB Volume Readout Toggle)",
         "body": body_md,
         "draft": False,
         "prerelease": False
@@ -92,7 +93,7 @@ A bugfix release resolving immediate overlay dismissal when left-clicking the sy
 
     # Assets to upload
     assets = [
-        ("dist/release/OpenVolume-v2.1.2-windows-x64.zip", "application/zip", "OpenVolume-v2.1.2-windows-x64.zip"),
+        ("dist/release/OpenVolume-v2.1.3-windows-x64.zip", "application/zip", "OpenVolume-v2.1.3-windows-x64.zip"),
         ("dist/release/open-volume.exe", "application/octet-stream", "open-volume.exe"),
         ("dist/release/OpenVolume-windows-x64.zip", "application/zip", "OpenVolume-windows-x64.zip")
     ]

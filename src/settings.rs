@@ -166,6 +166,10 @@ impl SettingsWindow {
         }
     }
 
+    pub fn hwnd(&self) -> HWND {
+        self.hwnd
+    }
+
     pub fn show(&self) {
         unsafe {
             let _ = ShowWindow(self.hwnd, SW_SHOWNORMAL);
@@ -237,7 +241,7 @@ impl SettingsWindow {
         true
     }
 
-    fn open_theme_studio(&mut self) {
+    pub fn open_theme_studio(&mut self) {
         let cfg = self.config.lock().unwrap();
         let next_idx = cfg.custom_themes.len() + 1;
         let existing_custom = cfg
@@ -698,13 +702,13 @@ impl SettingsWindow {
 
             SelectObject(mem_dc, font_small);
             SetTextColor(mem_dc, COLORREF(text_sec));
-            draw_text(
+            draw_text_wrapped(
                 mem_dc,
                 "Click any anchor inside the monitor frame to dock the HUD overlay to that screen edge.",
                 info_x,
                 frame_y + 50,
                 info_w,
-                40,
+                44,
             );
 
             // Section 3: Custom Shortcuts & Keybindings
@@ -1491,7 +1495,7 @@ unsafe fn create_font(name: &str, size: i32, bold: bool) -> HFONT {
     )
 }
 
-unsafe fn draw_text(hdc: HDC, text: &str, x: i32, y: i32, w: i32, h: i32) {
+unsafe fn draw_text_flags(hdc: HDC, text: &str, x: i32, y: i32, w: i32, h: i32, flags: DRAW_TEXT_FORMAT) {
     let mut rect = RECT {
         left: x,
         top: y,
@@ -1500,7 +1504,15 @@ unsafe fn draw_text(hdc: HDC, text: &str, x: i32, y: i32, w: i32, h: i32) {
     };
     let hstr = HSTRING::from(text);
     let mut wide: Vec<u16> = hstr.as_wide().to_vec();
-    DrawTextW(hdc, &mut wide, &mut rect, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
+    DrawTextW(hdc, &mut wide, &mut rect, flags);
+}
+
+unsafe fn draw_text(hdc: HDC, text: &str, x: i32, y: i32, w: i32, h: i32) {
+    draw_text_flags(hdc, text, x, y, w, h, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
+}
+
+unsafe fn draw_text_wrapped(hdc: HDC, text: &str, x: i32, y: i32, w: i32, h: i32) {
+    draw_text_flags(hdc, text, x, y, w, h, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
 }
 
 unsafe extern "system" fn settings_wnd_proc(
@@ -1563,6 +1575,14 @@ unsafe extern "system" fn settings_wnd_proc(
                 inst.paint(hdc);
             }
             EndPaint(hwnd, &ps);
+            LRESULT(0)
+        }
+        WM_PRINTCLIENT => {
+            let hdc = HDC(wparam.0 as *mut _);
+            if let Some(inst_ptr) = SETTINGS_INSTANCE {
+                let inst = &*inst_ptr;
+                inst.paint(hdc);
+            }
             LRESULT(0)
         }
         WM_ERASEBKGND => LRESULT(1),

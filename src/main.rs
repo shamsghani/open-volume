@@ -107,9 +107,12 @@ fn main() {
         });
     }
 
-    // 8. Install Low-Level Keyboard Hook
+    // 8. Install Low-Level Keyboard Hook & Raw Input fallback
     let initial_cfg = config.lock().unwrap().clone();
-    KeyboardHook::install(main_hwnd, initial_cfg);
+    let hook_ok = KeyboardHook::install(main_hwnd, initial_cfg);
+    log_event(&format!("Dedicated WH_KEYBOARD_LL hook thread installed: {}", hook_ok));
+    let raw_ok = KeyboardHook::register_raw_input(main_hwnd);
+    log_event(&format!("Raw Input RIDEV_INPUTSINK registered: {}", raw_ok));
 
     // 9. Main Win32 Event Loop
     unsafe {
@@ -243,6 +246,10 @@ unsafe extern "system" fn main_wnd_proc(
                     });
                 }
             }
+            LRESULT(0)
+        }
+        WM_INPUT => {
+            KeyboardHook::handle_raw_input(lparam);
             LRESULT(0)
         }
         WM_COMMAND => {

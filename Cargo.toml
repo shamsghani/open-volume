@@ -1,6 +1,6 @@
 [package]
 name = "open-volume"
-version = "2.2.0"
+version = "2.2.1"
 edition = "2021"
 authors = ["Shams Ghani"]
 description = "High-performance native Windows audio mixer, HUD overlay, and macropad controller in Rust"
@@ -17,6 +17,7 @@ path = "src/main.rs"
 windows = { version = "0.58", features = [
     "Win32_Foundation",
     "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",
@@ -25,6 +26,7 @@ windows = { version = "0.58", features = [
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",
     "Win32_System_Com",
+    "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_System_ProcessStatus",
     "Win32_System_LibraryLoader",

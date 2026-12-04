@@ -4,6 +4,9 @@ use open_volume::config::{
     ProfileConfig,
 };
 use open_volume::hook::{decode_action, AppAction, KeyboardHook};
+use std::sync::Mutex;
+
+static TEST_HOOK_MUTEX: Mutex<()> = Mutex::new(());
 use open_volume::startup::{get_desktop_shortcut_path, is_startup_enabled};
 use std::collections::HashMap;
 use windows::Win32::Foundation::WPARAM;
@@ -122,6 +125,7 @@ fn test_09_peak_audio_meter() {
 
 #[test]
 fn test_10_keyboard_hook_layer_transitions() {
+    let _g = TEST_HOOK_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
     KeyboardHook::set_layer_active(false);
     assert!(!KeyboardHook::is_layer_active());
     KeyboardHook::set_layer_active(true);
@@ -239,6 +243,7 @@ unsafe extern "system" fn diag_wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lp
 
 #[test]
 fn test_19_tray_and_hook() {
+    let _g = TEST_HOOK_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
     use std::sync::{Arc, Mutex};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::*;
@@ -351,6 +356,7 @@ fn test_21_tray_event_decoding_and_menu_popup() {
 
 #[test]
 fn test_22_overlay_autohide_layer_deactivation() {
+    let _g = TEST_HOOK_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
     KeyboardHook::set_layer_active(true);
     assert!(KeyboardHook::is_layer_active(), "Layer must initially be active");
 
@@ -409,4 +415,217 @@ fn test_24_process_and_service_exclusions() {
         assert!(!app.name.eq_ignore_ascii_case("open-volume"), "open-volume must not be in mixer apps");
     }
     println!("  [PASS] AudioSrv and open-volume self-exclusion verified across active sessions.");
+}
+
+#[test]
+fn test_25_dedicated_hook_thread_and_raw_input_fallback() {
+    let _g = TEST_HOOK_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    use windows::core::*;
+    use windows::Win32::Foundation::*;
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_NUMLOCK, VK_RETURN};
+    use windows::Win32::UI::WindowsAndMessaging::*;
+
+    unsafe {
+        let hinst: HINSTANCE = GetModuleHandleW(None).unwrap_or_default().into();
+        let class_name = w!("TestRawHookWindowClass");
+        let wnd_class = WNDCLASSEXW {
+            cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
+            lpfnWndProc: Some(diag_wnd_proc),
+            hInstance: hinst,
+            lpszClassName: PCWSTR(class_name.as_ptr()),
+            ..Default::default()
+        };
+        RegisterClassExW(&wnd_class);
+
+        let hwnd = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            PCWSTR(class_name.as_ptr()),
+            w!("TestRawHookReceiver"),
+            WS_POPUP,
+            0, 0, 0, 0,
+            None,
+            None,
+            hinst,
+            None,
+        )
+        .unwrap();
+
+        KeyboardHook::set_layer_active(false);
+        assert!(
+            KeyboardHook::install(hwnd, Config::default()),
+            "Dedicated LL hook thread must install cleanly"
+        );
+        KeyboardHook::reinstall_ll_hook();
+        assert!(
+            KeyboardHook::register_raw_input(hwnd),
+            "RIDEV_INPUTSINK raw input keyboard registration must succeed"
+        );
+
+        // Double-tap NumLock should activate Layer 2
+        let _ = KeyboardHook::process_key_event_for_test(VK_NUMLOCK.0 as u32, true, false, true);
+        let _ = KeyboardHook::process_key_event_for_test(VK_NUMLOCK.0 as u32, false, true, true);
+        let consumed_tap2 =
+            KeyboardHook::process_key_event_for_test(VK_NUMLOCK.0 as u32, true, false, true);
+        let _ = KeyboardHook::process_key_event_for_test(VK_NUMLOCK.0 as u32, false, true, true);
+        assert!(consumed_tap2, "Second NumLock tap must be consumed");
+        assert!(
+            KeyboardHook::is_layer_active(),
+            "Double-tap NumLock must activate HUD layer"
+        );
+
+        // Main Enter (is_extended = false) passes through; Numpad Enter (is_extended = true) is consumed
+        assert!(
+            !KeyboardHook::process_key_event_for_test(VK_RETURN.0 as u32, true, false, false),
+            "Main Enter must never be blocked"
+        );
+        assert!(
+            KeyboardHook::process_key_event_for_test(VK_RETURN.0 as u32, true, false, true),
+            "Numpad Enter must be consumed when layer active"
+        );
+
+        // Escape exits Layer 2
+        assert!(
+            KeyboardHook::process_key_event_for_test(VK_ESCAPE.0 as u32, true, false, false),
+            "Escape must be consumed when layer active"
+        );
+        assert!(
+            !KeyboardHook::is_layer_active(),
+            "Escape must deactivate HUD layer"
+        );
+
+        KeyboardHook::uninstall();
+        let _ = DestroyWindow(hwnd);
+        println!("  [PASS] Dedicated hook thread, Raw Input fallback, and key isolation verified.");
+    }
+}
+
+#[test]
+fn test_26_visual_render_capture() {
+    let _g = TEST_HOOK_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    use open_volume::overlay::OverlayWindow;
+    use open_volume::settings::SettingsWindow;
+    use std::sync::{Arc, Mutex};
+    use windows::Win32::Foundation::*;
+    use windows::Win32::Graphics::Gdi::*;
+    use windows::Win32::UI::WindowsAndMessaging::*;
+
+    unsafe fn render_hwnd_pixels(hwnd: HWND, out_bmp_path: Option<&std::path::Path>) -> (i32, i32, usize) {
+        let mut rect = RECT::default();
+        assert!(GetClientRect(hwnd, &mut rect).is_ok());
+        let w = rect.right - rect.left;
+        let h = rect.bottom - rect.top;
+        assert!(w > 100 && h > 100, "Window client area must be non-empty: {}x{}", w, h);
+
+        let screen_dc = GetDC(None);
+        let mem_dc = CreateCompatibleDC(screen_dc);
+
+        let bmi = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h, // top-down
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+
+        let mut bits_ptr: *mut std::ffi::c_void = std::ptr::null_mut();
+        let dib = CreateDIBSection(mem_dc, &bmi, DIB_RGB_COLORS, &mut bits_ptr, None, 0)
+            .expect("CreateDIBSection must succeed");
+        let old_bm = SelectObject(mem_dc, dib);
+
+        let _ = SendMessageW(hwnd, WM_PRINTCLIENT, WPARAM(mem_dc.0 as usize), LPARAM(0));
+
+        let pixel_count = (w * h) as usize;
+        let raw_pixels = std::slice::from_raw_parts(bits_ptr as *const u32, pixel_count);
+        let first = raw_pixels[0];
+        let distinct_pixels = raw_pixels.iter().filter(|&&p| p != first).count();
+
+        if let Some(path) = out_bmp_path {
+            let row_bytes = (w * 4) as usize;
+            let img_size = (row_bytes * h as usize) as u32;
+            let file_size = 54u32 + img_size;
+            let mut bmp_data = Vec::with_capacity(file_size as usize);
+            // BITMAPFILEHEADER (14 bytes)
+            bmp_data.extend_from_slice(b"BM");
+            bmp_data.extend_from_slice(&file_size.to_le_bytes());
+            bmp_data.extend_from_slice(&0u16.to_le_bytes());
+            bmp_data.extend_from_slice(&0u16.to_le_bytes());
+            bmp_data.extend_from_slice(&54u32.to_le_bytes());
+            // BITMAPINFOHEADER (40 bytes, standard bottom-up)
+            bmp_data.extend_from_slice(&40u32.to_le_bytes());
+            bmp_data.extend_from_slice(&w.to_le_bytes());
+            bmp_data.extend_from_slice(&h.to_le_bytes());
+            bmp_data.extend_from_slice(&1u16.to_le_bytes());
+            bmp_data.extend_from_slice(&32u16.to_le_bytes());
+            bmp_data.extend_from_slice(&0u32.to_le_bytes());
+            bmp_data.extend_from_slice(&img_size.to_le_bytes());
+            bmp_data.extend_from_slice(&0i32.to_le_bytes());
+            bmp_data.extend_from_slice(&0i32.to_le_bytes());
+            bmp_data.extend_from_slice(&0u32.to_le_bytes());
+            bmp_data.extend_from_slice(&0u32.to_le_bytes());
+
+            let byte_slice = std::slice::from_raw_parts(bits_ptr as *const u8, img_size as usize);
+            for row in (0..h as usize).rev() {
+                let start = row * row_bytes;
+                bmp_data.extend_from_slice(&byte_slice[start..start + row_bytes]);
+            }
+            std::fs::write(path, bmp_data).expect("Failed to write BMP screenshot");
+        }
+
+        SelectObject(mem_dc, old_bm);
+        let _ = DeleteObject(dib);
+        let _ = DeleteDC(mem_dc);
+        let _ = ReleaseDC(None, screen_dc);
+
+        (w, h, distinct_pixels)
+    }
+
+    let out_dir = std::env::var_os("OPEN_VOLUME_SCREENSHOT_DIR").map(std::path::PathBuf::from);
+    if let Some(ref dir) = out_dir {
+        let _ = std::fs::create_dir_all(dir);
+    }
+
+    let cfg = Arc::new(Mutex::new(Config::default()));
+    let mut mixer_obj = AudioMixer::new(true, vec!["Discord".into(), "RDR2".into()]);
+    mixer_obj.refresh();
+    let mixer = Arc::new(Mutex::new(mixer_obj));
+
+    let mut overlay = OverlayWindow::new(HWND(std::ptr::null_mut()), Arc::clone(&cfg), Arc::clone(&mixer));
+    overlay.show();
+    let mut settings = SettingsWindow::new(Arc::clone(&cfg), Arc::clone(&mixer));
+
+    unsafe {
+        let (ow, oh, od) = render_hwnd_pixels(
+            overlay.hwnd(),
+            out_dir.as_ref().map(|d| d.join("overlay_hud.bmp")).as_deref(),
+        );
+        assert!(od > 500, "Overlay HUD must render rich visual content, got {} distinct pixels", od);
+
+        let (sw, sh, sd) = render_hwnd_pixels(
+            settings.hwnd(),
+            out_dir.as_ref().map(|d| d.join("settings_main.bmp")).as_deref(),
+        );
+        assert!(sd > 1000, "Settings main view must render rich visual content, got {} distinct pixels", sd);
+
+        settings.open_theme_studio();
+        let (tw, th, td) = render_hwnd_pixels(
+            settings.hwnd(),
+            out_dir.as_ref().map(|d| d.join("theme_studio.bmp")).as_deref(),
+        );
+        assert!(td > 1000, "Theme Studio must render color wheel & preview, got {} distinct pixels", td);
+
+        overlay.hide_instant();
+        let _ = DestroyWindow(overlay.hwnd());
+        let _ = DestroyWindow(settings.hwnd());
+
+        println!(
+            "  [PASS] Visual UI render verified: Overlay({}x{}, {} px), Settings({}x{}, {} px), Studio({}x{}, {} px).",
+            ow, oh, od, sw, sh, sd, tw, th, td
+        );
+    }
 }

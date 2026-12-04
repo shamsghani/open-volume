@@ -91,7 +91,7 @@ impl OverlayWindow {
             RegisterClassExW(&wnd_class);
 
             let hwnd = CreateWindowExW(
-                WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+                WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT,
                 PCWSTR(class_name.as_ptr()),
                 w!("OpenVolume Overlay"),
                 WS_POPUP,
@@ -108,7 +108,6 @@ impl OverlayWindow {
             if let Ok(h) = hwnd {
                 self.hwnd = h;
                 let _ = SetLayeredWindowAttributes(h, COLORREF(0), 0, LWA_ALPHA);
-                self.reassert_topmost();
             }
         }
     }
@@ -118,6 +117,9 @@ impl OverlayWindow {
     }
 
     pub fn reassert_topmost(&self) {
+        if !self.visible {
+            return;
+        }
         unsafe {
             let _ = SetWindowPos(
                 self.hwnd,
@@ -126,7 +128,7 @@ impl OverlayWindow {
                 0,
                 0,
                 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             );
         }
     }
@@ -149,7 +151,7 @@ impl OverlayWindow {
     }
 
     pub fn calculate_position(&mut self, height: i32) -> (i32, i32, i32, i32) {
-        let (work_w, work_h, work_left, work_top) = get_primary_work_area();
+        let (work_w, work_h, work_left, work_top) = get_active_monitor_area();
         let cfg = self.config.lock().unwrap();
         let pos = cfg.appearance.position.to_lowercase();
         let width = cfg.appearance.width;
@@ -787,15 +789,46 @@ unsafe fn draw_text(hdc: HDC, text: &str, x: i32, y: i32, w: i32, h: i32) {
     DrawTextW(hdc, &mut wide, &mut rect, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
 }
 
-fn get_primary_work_area() -> (i32, i32, i32, i32) {
+fn get_active_monitor_area() -> (i32, i32, i32, i32) {
     unsafe {
+        let fg = GetForegroundWindow();
+        if !fg.0.is_null() {
+            let hmon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
+            let mut mi = MONITORINFO {
+                cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            if GetMonitorInfoW(hmon, &mut mi).as_bool() {
+                let mut fg_rect = RECT::default();
+                let is_fullscreen_fg = GetWindowRect(fg, &mut fg_rect).is_ok()
+                    && fg_rect.left <= mi.rcMonitor.left
+                    && fg_rect.top <= mi.rcMonitor.top
+                    && fg_rect.right >= mi.rcMonitor.right
+                    && fg_rect.bottom >= mi.rcMonitor.bottom;
+
+                let area = if is_fullscreen_fg {
+                    mi.rcMonitor
+                } else {
+                    mi.rcWork
+                };
+                return (
+                    area.right - area.left,
+                    area.bottom - area.top,
+                    area.left,
+                    area.top,
+                );
+            }
+        }
+
         let mut rect = RECT::default();
         if SystemParametersInfoW(
             SPI_GETWORKAREA,
             0,
             Some(&mut rect as *mut _ as *mut _),
             SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
-        ).is_ok() {
+        )
+        .is_ok()
+        {
             (
                 rect.right - rect.left,
                 rect.bottom - rect.top,
@@ -858,6 +891,14 @@ unsafe extern "system" fn overlay_wnd_proc(
                 inst.paint(hdc);
             }
             EndPaint(hwnd, &ps);
+            LRESULT(0)
+        }
+        WM_PRINTCLIENT => {
+            let hdc = HDC(wparam.0 as *mut _);
+            if let Some(inst_ptr) = OVERLAY_INSTANCE {
+                let inst = &*inst_ptr;
+                inst.paint(hdc);
+            }
             LRESULT(0)
         }
         WM_ERASEBKGND => LRESULT(1),

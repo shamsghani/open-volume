@@ -20,7 +20,7 @@ def publish_release():
     token = get_token()
     owner = "shamsghani"
     repo = "open-volume"
-    tag = "v2.2.0"
+    tag = "v2.2.1"
 
     headers = {
         "Authorization": f"Bearer {token}",
@@ -29,32 +29,39 @@ def publish_release():
     }
 
     # Release body notes
-    body_md = """# ⚡ Open-Volume 2.2.0 (Custom Theme Studio & HSV Color Wheel)
+    body_md = """# ⚡ Open-Volume 2.2.1 (In-Game Hook Resilience & Raw Input Fallback)
 
-Added a built-in **Custom Theme Studio** inside Settings with an interactive HSV color wheel, brightness slider, palette auto-harmonizer, and live HUD preview.
+A reliability release fixing global shortcut & HUD overlay triggering inside full-screen / borderless AAA games (such as Red Dead Redemption 2).
 
 ---
 
-### ✨ What's New in v2.2.0
+### 🛠️ What's Fixed in v2.2.1
 
-#### 1. 🎨 Custom Theme Studio (`Settings -> Theme Studio`)
-- **Interactive HSV Color Wheel & Brightness Slider**: Click and drag anywhere on the wheel to pick hue & saturation, and drag the vertical bar to adjust brightness.
-- **✨ Auto-Harmonize Palette**: Pick a single accent color and generate a cohesive dark UI palette (backgrounds, cards, borders, slider tracks, and contrast-aware badge text) in one click, or fine-tune any of the 10 theme color roles individually.
-- **Live Mini-HUD Preview**: Watch a miniature Open-Volume HUD update in real time as you drag the color wheel.
-- **Save, Edit & Delete Custom Themes**: Name your theme, save it to `config.json`, apply it immediately, and access it from both Settings and the System Tray **Themes** menu.
+#### 1. 🧵 Dedicated High-Priority `WH_KEYBOARD_LL` Hook Thread
+- Moved `WH_KEYBOARD_LL` off the main UI/COM thread onto a dedicated `THREAD_PRIORITY_HIGHEST` Win32 message-pump thread.
+- Eliminated config cloning and synchronous disk file I/O (`open_volume.log`) inside the keyboard hook callback using a zero-allocation `RwLock<HookConfigSnapshot>` and lock-free `GetTickCount64()` atomics, preventing Windows from silently unhooking Open-Volume on `LowLevelHooksTimeout` (300ms) during heavy game load.
+
+#### 2. 🛡️ Raw Input (`RIDEV_INPUTSINK`) Fallback & Hook Watchdog
+- Registered keyboard Raw Input (`WM_INPUT` + `RIDEV_INPUTSINK`) as a fallback + self-healing watchdog.
+- If Windows drops `WH_KEYBOARD_LL` or a game bypasses hooks, Raw Input handles the hotkey cleanly and triggers automatic hook reinstallation.
+- Removed sticky modifier tracking (`CTRL_DOWN`/`ALT_DOWN`/etc.) in favor of live `GetAsyncKeyState` queries and added 1.5s auto-recovery on stuck key-down flags across Alt+Tab.
+
+#### 3. 🎮 Fullscreen / Borderless Game Overlay Hardening
+- Added `WS_EX_TRANSPARENT` so the HUD overlay stays click-through during gameplay.
+- Anchored the HUD to the monitor hosting the active foreground window (using full monitor bounds when a borderless fullscreen game fills the screen).
 
 ---
 
 ### 📦 Downloads & Installation
 
-- **`OpenVolume-v2.2.0-windows-x64.zip`**: Complete portable bundle (includes executable and docs).
+- **`OpenVolume-v2.2.1-windows-x64.zip`**: Complete portable bundle (includes executable and docs).
 - **`open-volume.exe`**: Standalone portable single-file executable. No installation required!
 """
 
     release_payload = {
         "tag_name": tag,
         "target_commitish": "main",
-        "name": "Open-Volume 2.2.0 (Custom Theme Studio & HSV Color Wheel)",
+        "name": "Open-Volume 2.2.1 (In-Game Hook Resilience & Raw Input Fallback)",
         "body": body_md,
         "draft": False,
         "prerelease": False
@@ -93,7 +100,7 @@ Added a built-in **Custom Theme Studio** inside Settings with an interactive HSV
 
     # Assets to upload
     assets = [
-        ("dist/release/OpenVolume-v2.2.0-windows-x64.zip", "application/zip", "OpenVolume-v2.2.0-windows-x64.zip"),
+        ("dist/release/OpenVolume-v2.2.1-windows-x64.zip", "application/zip", "OpenVolume-v2.2.1-windows-x64.zip"),
         ("dist/release/open-volume.exe", "application/octet-stream", "open-volume.exe"),
         ("dist/release/OpenVolume-windows-x64.zip", "application/zip", "OpenVolume-windows-x64.zip")
     ]

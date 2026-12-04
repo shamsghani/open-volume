@@ -145,10 +145,15 @@ impl SettingsWindow {
             let x = (screen_w - win_w) / 2;
             let y = (screen_h - win_h) / 2;
 
+            let h_title = HSTRING::from(concat!(
+                "Open-Volume v",
+                env!("CARGO_PKG_VERSION"),
+                " — Settings & Customization"
+            ));
             let hwnd = CreateWindowExW(
                 WINDOW_EX_STYLE(0),
                 PCWSTR(class_name.as_ptr()),
-                w!("Open-Volume Settings & Customization"),
+                PCWSTR(h_title.as_ptr()),
                 WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                 x,
                 y,
@@ -567,7 +572,18 @@ impl SettingsWindow {
 
             SelectObject(mem_dc, font_body);
             SetTextColor(mem_dc, COLORREF(text_sec));
-            draw_text(mem_dc, "Native Win32 audio mixer, HUD overlay, and macropad layer.", 24, 44, width - 160, 18);
+            draw_text(
+                mem_dc,
+                concat!(
+                    "v",
+                    env!("CARGO_PKG_VERSION"),
+                    "  •  Native Win32 audio mixer, HUD overlay, and macropad layer."
+                ),
+                24,
+                44,
+                width - 160,
+                18,
+            );
 
             // GitHub Button (Header right)
             let gh_x = width - 24 - 120;
@@ -813,10 +829,27 @@ impl SettingsWindow {
                 opt_y += 26;
             }
 
-            // Footer note
+            // Footer note + Version badge
             SelectObject(mem_dc, font_small);
             SetTextColor(mem_dc, COLORREF(text_sec));
-            draw_text(mem_dc, "Settings and keybindings are automatically saved to config.json.", 24, height - 30, width - 48, 16);
+            draw_text(
+                mem_dc,
+                "Settings and keybindings are automatically saved to config.json.",
+                24,
+                height - 30,
+                width - 120,
+                16,
+            );
+            SelectObject(mem_dc, font_bold);
+            SetTextColor(mem_dc, COLORREF(accent_col));
+            draw_text(
+                mem_dc,
+                concat!("v", env!("CARGO_PKG_VERSION")),
+                width - 84,
+                height - 30,
+                60,
+                16,
+            );
 
             // Blit to screen and cleanup
             let _ = BitBlt(hdc, 0, 0, width, height, mem_dc, 0, 0, SRCCOPY);

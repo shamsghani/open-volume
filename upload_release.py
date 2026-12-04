@@ -20,7 +20,7 @@ def publish_release():
     token = get_token()
     owner = "shamsghani"
     repo = "open-volume"
-    tag = "v2.2.2"
+    tag = "v2.2.3"
 
     headers = {
         "Authorization": f"Bearer {token}",
@@ -29,35 +29,29 @@ def publish_release():
     }
 
     # Release body notes
-    body_md = """# ⚡ Open-Volume 2.2.2 (Raw Input Fallback & Alignment Fix)
+    body_md = """# ⚡ Open-Volume 2.2.3 (Settings Version Display)
 
-Follow-up reliability patch fixing Raw Input fallback struct alignment and eliminating the 250ms post-install/reinstall blind spot for double-tap NumLock in games.
+Displays the running application version directly in the Settings menu (title bar, header subtitle, and bottom-right version badge).
 
 ---
 
-### 🛠️ What's Fixed in v2.2.2
+### ✨ What's New in v2.2.3
 
-#### 1. 🛡️ Fixed Raw Input Double-Tap Blind Spot & Struct Alignment
-- Stopped seeding `LAST_LL_HOOK_MS` during `WH_KEYBOARD_LL` install/reinstall so Tap 2 of a double-tap NumLock is never suppressed during the 250ms window after hook watchdog recovery.
-- Replaced the raw byte buffer in `handle_raw_input()` with a properly aligned `RAWINPUT` struct for `GetRawInputData`.
-
-#### 2. 🧵 Dedicated High-Priority Hook Thread & Fullscreen Game Support (from v2.2.1)
-- Dedicated `THREAD_PRIORITY_HIGHEST` Win32 thread for `WH_KEYBOARD_LL` with zero-allocation `RwLock<HookConfigSnapshot>` and no disk I/O inside the hook callback.
-- `RIDEV_INPUTSINK` Raw Input fallback + automatic `WH_KEYBOARD_LL` self-healing watchdog.
-- `WS_EX_TRANSPARENT` click-through overlay anchored to the foreground monitor.
+#### 1. 🏷️ Version Number Shown in Settings Menu
+- Added live build version display (`v2.2.3` via `CARGO_PKG_VERSION`) to the Settings window title bar, header subtitle, and bottom-right footer so you can immediately confirm which build is currently running.
 
 ---
 
 ### 📦 Downloads & Installation
 
-- **`OpenVolume-v2.2.2-windows-x64.zip`**: Complete portable bundle (includes executable and docs).
+- **`OpenVolume-v2.2.3-windows-x64.zip`**: Complete portable bundle (includes executable and docs).
 - **`open-volume.exe`**: Standalone portable single-file executable. No installation required!
 """
 
     release_payload = {
         "tag_name": tag,
         "target_commitish": "main",
-        "name": "Open-Volume 2.2.2 (Raw Input Fallback & Alignment Fix)",
+        "name": "Open-Volume 2.2.3 (Settings Version Display)",
         "body": body_md,
         "draft": False,
         "prerelease": False
@@ -96,7 +90,7 @@ Follow-up reliability patch fixing Raw Input fallback struct alignment and elimi
 
     # Assets to upload
     assets = [
-        ("dist/release/OpenVolume-v2.2.2-windows-x64.zip", "application/zip", "OpenVolume-v2.2.2-windows-x64.zip"),
+        ("dist/release/OpenVolume-v2.2.3-windows-x64.zip", "application/zip", "OpenVolume-v2.2.3-windows-x64.zip"),
         ("dist/release/open-volume.exe", "application/octet-stream", "open-volume.exe"),
         ("dist/release/OpenVolume-windows-x64.zip", "application/zip", "OpenVolume-windows-x64.zip")
     ]

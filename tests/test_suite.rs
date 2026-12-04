@@ -457,6 +457,11 @@ fn test_25_dedicated_hook_thread_and_raw_input_fallback() {
             "Dedicated LL hook thread must install cleanly"
         );
         KeyboardHook::reinstall_ll_hook();
+        assert_eq!(
+            KeyboardHook::last_ll_hook_ms_for_test(),
+            0,
+            "install/reinstall must not write fake LAST_LL_HOOK_MS timestamps"
+        );
         assert!(
             KeyboardHook::register_raw_input(hwnd),
             "RIDEV_INPUTSINK raw input keyboard registration must succeed"

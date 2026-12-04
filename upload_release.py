@@ -20,7 +20,7 @@ def publish_release():
     token = get_token()
     owner = "shamsghani"
     repo = "open-volume"
-    tag = "v2.2.1"
+    tag = "v2.2.2"
 
     headers = {
         "Authorization": f"Bearer {token}",
@@ -29,39 +29,35 @@ def publish_release():
     }
 
     # Release body notes
-    body_md = """# ⚡ Open-Volume 2.2.1 (In-Game Hook Resilience & Raw Input Fallback)
+    body_md = """# ⚡ Open-Volume 2.2.2 (Raw Input Fallback & Alignment Fix)
 
-A reliability release fixing global shortcut & HUD overlay triggering inside full-screen / borderless AAA games (such as Red Dead Redemption 2).
+Follow-up reliability patch fixing Raw Input fallback struct alignment and eliminating the 250ms post-install/reinstall blind spot for double-tap NumLock in games.
 
 ---
 
-### 🛠️ What's Fixed in v2.2.1
+### 🛠️ What's Fixed in v2.2.2
 
-#### 1. 🧵 Dedicated High-Priority `WH_KEYBOARD_LL` Hook Thread
-- Moved `WH_KEYBOARD_LL` off the main UI/COM thread onto a dedicated `THREAD_PRIORITY_HIGHEST` Win32 message-pump thread.
-- Eliminated config cloning and synchronous disk file I/O (`open_volume.log`) inside the keyboard hook callback using a zero-allocation `RwLock<HookConfigSnapshot>` and lock-free `GetTickCount64()` atomics, preventing Windows from silently unhooking Open-Volume on `LowLevelHooksTimeout` (300ms) during heavy game load.
+#### 1. 🛡️ Fixed Raw Input Double-Tap Blind Spot & Struct Alignment
+- Stopped seeding `LAST_LL_HOOK_MS` during `WH_KEYBOARD_LL` install/reinstall so Tap 2 of a double-tap NumLock is never suppressed during the 250ms window after hook watchdog recovery.
+- Replaced the raw byte buffer in `handle_raw_input()` with a properly aligned `RAWINPUT` struct for `GetRawInputData`.
 
-#### 2. 🛡️ Raw Input (`RIDEV_INPUTSINK`) Fallback & Hook Watchdog
-- Registered keyboard Raw Input (`WM_INPUT` + `RIDEV_INPUTSINK`) as a fallback + self-healing watchdog.
-- If Windows drops `WH_KEYBOARD_LL` or a game bypasses hooks, Raw Input handles the hotkey cleanly and triggers automatic hook reinstallation.
-- Removed sticky modifier tracking (`CTRL_DOWN`/`ALT_DOWN`/etc.) in favor of live `GetAsyncKeyState` queries and added 1.5s auto-recovery on stuck key-down flags across Alt+Tab.
-
-#### 3. 🎮 Fullscreen / Borderless Game Overlay Hardening
-- Added `WS_EX_TRANSPARENT` so the HUD overlay stays click-through during gameplay.
-- Anchored the HUD to the monitor hosting the active foreground window (using full monitor bounds when a borderless fullscreen game fills the screen).
+#### 2. 🧵 Dedicated High-Priority Hook Thread & Fullscreen Game Support (from v2.2.1)
+- Dedicated `THREAD_PRIORITY_HIGHEST` Win32 thread for `WH_KEYBOARD_LL` with zero-allocation `RwLock<HookConfigSnapshot>` and no disk I/O inside the hook callback.
+- `RIDEV_INPUTSINK` Raw Input fallback + automatic `WH_KEYBOARD_LL` self-healing watchdog.
+- `WS_EX_TRANSPARENT` click-through overlay anchored to the foreground monitor.
 
 ---
 
 ### 📦 Downloads & Installation
 
-- **`OpenVolume-v2.2.1-windows-x64.zip`**: Complete portable bundle (includes executable and docs).
+- **`OpenVolume-v2.2.2-windows-x64.zip`**: Complete portable bundle (includes executable and docs).
 - **`open-volume.exe`**: Standalone portable single-file executable. No installation required!
 """
 
     release_payload = {
         "tag_name": tag,
         "target_commitish": "main",
-        "name": "Open-Volume 2.2.1 (In-Game Hook Resilience & Raw Input Fallback)",
+        "name": "Open-Volume 2.2.2 (Raw Input Fallback & Alignment Fix)",
         "body": body_md,
         "draft": False,
         "prerelease": False
@@ -100,7 +96,7 @@ A reliability release fixing global shortcut & HUD overlay triggering inside ful
 
     # Assets to upload
     assets = [
-        ("dist/release/OpenVolume-v2.2.1-windows-x64.zip", "application/zip", "OpenVolume-v2.2.1-windows-x64.zip"),
+        ("dist/release/OpenVolume-v2.2.2-windows-x64.zip", "application/zip", "OpenVolume-v2.2.2-windows-x64.zip"),
         ("dist/release/open-volume.exe", "application/octet-stream", "open-volume.exe"),
         ("dist/release/OpenVolume-windows-x64.zip", "application/zip", "OpenVolume-windows-x64.zip")
     ]

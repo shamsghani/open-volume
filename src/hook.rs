@@ -179,6 +179,7 @@ impl KeyboardHook {
     pub fn install(main_hwnd: HWND, config: Config) -> bool {
         Self::uninstall();
 
+        LAST_LL_HOOK_MS.store(0, Ordering::Relaxed);
         MAIN_HWND_RAW.store(main_hwnd.0 as usize, Ordering::SeqCst);
         if let Ok(mut snap) = CONFIG_SNAPSHOT.write() {
             *snap = HookConfigSnapshot::from(&config);
@@ -205,7 +206,6 @@ impl KeyboardHook {
                 ) {
                     Ok(h) => {
                         HOOK_RAW_HANDLE.store(h.0 as usize, Ordering::SeqCst);
-                        LAST_LL_HOOK_MS.store(GetTickCount64(), Ordering::Relaxed);
                         let _ = tx.send(true);
                         h
                     }
@@ -228,7 +228,6 @@ impl KeyboardHook {
                         ) {
                             hook = new_h;
                             HOOK_RAW_HANDLE.store(new_h.0 as usize, Ordering::SeqCst);
-                            LAST_LL_HOOK_MS.store(GetTickCount64(), Ordering::Relaxed);
                         } else {
                             break;
                         }
@@ -298,15 +297,15 @@ impl KeyboardHook {
     }
 
     pub fn handle_raw_input(lparam: LPARAM) {
-        let mut raw_buf = [0u8; std::mem::size_of::<RAWINPUT>() + 32];
-        let mut size = raw_buf.len() as u32;
+        let mut raw: RAWINPUT = unsafe { std::mem::zeroed() };
+        let mut size = std::mem::size_of::<RAWINPUT>() as u32;
         let header_size = std::mem::size_of::<RAWINPUTHEADER>() as u32;
 
         let copied = unsafe {
             GetRawInputData(
                 HRAWINPUT(lparam.0 as *mut _),
                 RID_INPUT,
-                Some(raw_buf.as_mut_ptr() as *mut _),
+                Some(&mut raw as *mut RAWINPUT as *mut _),
                 &mut size,
                 header_size,
             )
@@ -315,7 +314,6 @@ impl KeyboardHook {
             return;
         }
 
-        let raw = unsafe { &*(raw_buf.as_ptr() as *const RAWINPUT) };
         if raw.header.dwType != RIM_TYPEKEYBOARD.0 {
             return;
         }
@@ -370,6 +368,10 @@ impl KeyboardHook {
         is_extended: bool,
     ) -> bool {
         process_key_event(vk, is_down, is_up, is_extended)
+    }
+
+    pub fn last_ll_hook_ms_for_test() -> u64 {
+        LAST_LL_HOOK_MS.load(Ordering::Relaxed)
     }
 }
 
